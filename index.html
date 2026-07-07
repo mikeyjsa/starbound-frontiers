@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STARBOUND // FRONTIERS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="game"></div>
+
+    <!-- ============ IN-FLIGHT HUD ============ -->
+    <div id="hud" class="hidden">
+      <div id="hud-left">
+        <div id="vitals" class="panel clip">
+          <div class="bar" data-k="hull"><span class="bar-label">HULL</span><div class="bar-track"><i></i></div><span class="bar-num"></span></div>
+          <div class="bar" data-k="shield"><span class="bar-label">SHLD</span><div class="bar-track"><i></i></div><span class="bar-num"></span></div>
+          <div class="bar" data-k="energy"><span class="bar-label">PWR</span><div class="bar-track"><i></i></div><span class="bar-num"></span></div>
+          <div class="bar" data-k="fuel"><span class="bar-label">FUEL</span><div class="bar-track"><i></i></div><span class="bar-num"></span></div>
+          <div class="bar hidden" data-k="o2"><span class="bar-label">O2</span><div class="bar-track"><i></i></div><span class="bar-num"></span></div>
+        </div>
+        <div id="wallet" class="panel clip">
+          <div class="chip"><b id="hud-credits">0</b><span>CR</span></div>
+          <div class="chip"><b id="hud-rd">0</b><span>DATA</span></div>
+          <div class="chip"><b id="hud-cargo">0/60</b><span>CARGO</span></div>
+        </div>
+        <div id="powers" class="panel clip">
+          <div class="pw" data-k="barrier"><b>F</b><span>BARRIER</span><i></i></div>
+          <div class="pw" data-k="missile"><b>Q</b><span>MSL ×0</span><i></i></div>
+          <div class="pw" data-k="emp"><b>X</b><span>EMP</span><i></i></div>
+          <div class="pw" data-k="blink"><b>C</b><span>BLINK</span><i></i></div>
+        </div>
+      </div>
+
+      <div id="hud-right">
+        <div id="minimap-wrap" class="panel clip">
+          <canvas id="minimap" width="216" height="162"></canvas>
+          <div id="minimap-label">ZERATH QUADRANT</div>
+        </div>
+        <div id="tracker" class="panel clip"></div>
+      </div>
+
+      <div id="prompt" class="hidden">
+        <div id="prompt-text"></div>
+        <div id="prompt-bar" class="hidden"><i></i></div>
+      </div>
+
+      <div id="toasts"></div>
+
+      <div id="controls-hint">
+        <span><b>W</b> thrust</span><span><b>SHIFT</b> cruise</span>
+        <span><b>LMB</b> fire</span><span><b>Q</b> missile</span><span><b>F</b> barrier</span>
+        <span><b>X</b> emp</span><span><b>C</b> blink</span>
+        <span><b>E</b> interact</span><span><b>M</b> map</span><span><b>I</b> cargo</span>
+      </div>
+    </div>
+
+    <!-- ============ MAIN MENU ============ -->
+    <div id="menu" class="overlay hidden">
+      <div class="menu-inner">
+        <div class="menu-kicker">ZERATH QUADRANT &nbsp;//&nbsp; DEEP-RANGE REGISTRY 2481</div>
+        <h1 class="menu-title">STARBOUND<span>FRONTIERS</span></h1>
+        <p class="menu-sub">A struggling pilot. A borrowed ship. A signal from beyond the charts.</p>
+        <div class="menu-actions">
+          <button id="btn-continue" class="btn primary">RESUME FLIGHT</button>
+          <button id="btn-new" class="btn">NEW PILOT</button>
+        </div>
+        <div id="menu-slots"></div>
+        <div class="menu-controls">
+          <div><b>MOUSE</b><span>aim ship</span></div>
+          <div><b>LMB / SPACE</b><span>fire lasers</span></div>
+          <div><b>W / S</b><span>thrust / brake</span></div>
+          <div><b>SHIFT</b><span>cruise burn</span></div>
+          <div><b>Q</b><span>seeker missile</span></div>
+          <div><b>F (hold)</b><span>energy barrier</span></div>
+          <div><b>X</b><span>EMP burst</span></div>
+          <div><b>C</b><span>blink jump</span></div>
+          <div><b>E</b><span>dock &middot; scan &middot; mine &middot; board</span></div>
+          <div><b>M</b><span>quadrant map + jump</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ STATION ============ -->
+    <div id="station" class="overlay hidden">
+      <div id="station-frame" class="clip">
+        <header id="station-head">
+          <div>
+            <div id="station-kicker">DOCKED // BERTH 7</div>
+            <h2 id="station-name">TRITON HUB</h2>
+          </div>
+          <button id="btn-undock" class="btn primary">UNDOCK</button>
+        </header>
+        <div id="station-ticker"></div>
+        <div id="station-body">
+          <nav id="station-tabs"></nav>
+          <section id="station-view"></section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ QUADRANT MAP ============ -->
+    <div id="map" class="overlay hidden">
+      <div id="map-frame" class="clip">
+        <header><h3>GALAXY CHART</h3><span id="map-fuel"></span><button id="btn-map-close" class="btn small">CLOSE [M]</button></header>
+        <div id="map-systems"></div>
+        <canvas id="map-canvas" width="1100" height="640"></canvas>
+        <footer>Click a charted signature for a local jump — or another system to spool a full hyperspace transit. Hostiles block the spool.</footer>
+      </div>
+    </div>
+
+    <!-- ============ CARGO SIDE PANEL ============ -->
+    <aside id="inv" class="hidden">
+      <header><h3>CARGO MANIFEST</h3><span id="inv-cap"></span></header>
+      <div id="inv-list"></div>
+    </aside>
+
+    <!-- ============ PLANET OPS ============ -->
+    <div id="planet" class="overlay hidden">
+      <div id="planet-frame" class="clip"></div>
+    </div>
+
+    <!-- ============ PAUSE / SAVE ============ -->
+    <div id="pause" class="overlay hidden">
+      <div id="pause-frame" class="clip">
+        <div class="menu-kicker">FLIGHT SUSPENDED</div>
+        <h2>SHIP'S LOG</h2>
+        <div id="pause-slots"></div>
+        <div class="pause-actions">
+          <button id="btn-pause-resume" class="btn primary">RESUME [ESC]</button>
+          <button id="btn-pause-menu" class="btn danger">QUIT TO MENU</button>
+        </div>
+        <div class="pl-note">The ship also logs itself automatically — on dock, on undock, and every 25 seconds in flight.</div>
+      </div>
+    </div>
+
+    <!-- ============ DIALOG ============ -->
+    <div id="dialog" class="hidden">
+      <div id="dialog-box" class="clip">
+        <div id="dialog-portrait"></div>
+        <div id="dialog-body">
+          <div id="dialog-who"></div>
+          <div id="dialog-text"></div>
+          <div id="dialog-next">CLICK TO CONTINUE ▸</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="vignette"></div>
+  </div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
