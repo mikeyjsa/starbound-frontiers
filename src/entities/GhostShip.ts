@@ -12,7 +12,9 @@ export class GhostShip extends Phaser.GameObjects.Container {
     this.setDepth(7);
 
     const shadow = scene.add.image(10, 40, 'shadow').setAlpha(0.45).setScale(3, 1.6);
-    const hull = scene.add.image(0, 0, 'wreck').setRotation(-0.28);
+    const hd = scene.textures.exists('wreck_hd');
+    const hull = scene.add.image(0, 0, hd ? 'wreck_hd' : 'wreck').setRotation(-0.28);
+    if (hd) hull.setScale(210 / hull.width);
     const label = scene.add.text(0, 96, def.name.toUpperCase(), {
       fontFamily: 'Chakra Petch', fontSize: '13px', color: '#b48cff', letterSpacing: 3,
     }).setOrigin(0.5).setAlpha(0.75);

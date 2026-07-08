@@ -34,6 +34,7 @@ type Interact =
   | { kind: 'planet'; planet: Planet }
   | { kind: 'scan'; id: string; name: string; x: number; y: number }
   | { kind: 'board'; wreck: GhostShip }
+  | { kind: 'pod'; missionId: string }
   | { kind: 'mine'; asteroid: Asteroid };
 
 interface GravityWell {
@@ -85,6 +86,7 @@ export class SpaceScene extends Phaser.Scene {
 
   // civilian traffic & live events
   private freighters!: Phaser.Physics.Arcade.Group;
+  private missionAssets: { missionId: string; kind: 'pod' | 'anomaly'; x: number; y: number; obj: Phaser.GameObjects.Container }[] = [];
   private patrols: PatrolShip[] = [];
   private skirmish: { freighter: Freighter; pirates: PirateShip[]; rewarded: boolean } | null = null;
 
@@ -117,6 +119,7 @@ export class SpaceScene extends Phaser.Scene {
     this.orbit = null;
     this.heatTickAt = this.heatToastAt = 0;
     this.missileCdAt = this.ramCdAt = this.rockCdAt = 0;
+    this.missionAssets = [];
 
     const world = Galaxy.world();
     this.physics.world.setBounds(0, 0, world.w, world.h);
@@ -287,6 +290,11 @@ export class SpaceScene extends Phaser.Scene {
     });
     this.events.on(Phaser.Scenes.Events.SHUTDOWN, () => this.unbindBus());
 
+    // restore field assets for contracts that survived a reload or transit
+    for (const m of Save.state.active) {
+      if (m.spawns && !Missions.isComplete(m)) this.spawnMissionAssets(m.id);
+    }
+
     // first-run guidance
     if (Save.state.completed.length === 0 && Save.state.active.length === 0) {
       notify('DOCK AT TRITON HUB TO FIND WORK', 'warn');
@@ -317,6 +325,7 @@ export class SpaceScene extends Phaser.Scene {
     });
     on(EV.UiOpen, () => this.physics.world.pause());
     on(EV.UiClose, () => { if (UIState.blocking === 0) this.physics.world.resume(); });
+    on(EV.MissionAccepted, ({ id }: { id: string }) => this.spawnMissionAssets(id));
     on(EV.LanderLaunch, ({ planetId }: { planetId: string }) => {
       if (!this.sysDef.planets.some(p => p.id === planetId)) return;
       this.orbit = null;
@@ -821,6 +830,74 @@ export class SpaceScene extends Phaser.Scene {
     });
   }
 
+  /* ================= MISSION FIELD ASSETS ================= */
+
+  /** pods / anomalies / convoys created the moment a contract is signed */
+  private spawnMissionAssets(missionId: string) {
+    const m = Save.state.active.find(a => a.id === missionId);
+    if (!m?.spawns) return;
+    if (this.missionAssets.some(a => a.missionId === missionId)) return;
+    const world = Galaxy.world();
+    const a = Math.random() * Math.PI * 2;
+    const dist = 2600 + Math.random() * 1600;
+    const x = Phaser.Math.Clamp(this.player.x + Math.cos(a) * dist, 500, world.w - 500);
+    const y = Phaser.Math.Clamp(this.player.y + Math.sin(a) * dist, 500, world.h - 500);
+
+    if (m.spawns === 'pod') {
+      const c = this.add.container(x, y).setDepth(9);
+      const glow = this.add.image(0, 0, 'glow').setScale(1.3).setTint(0xdfefff).setAlpha(0.4);
+      const pod = this.add.image(0, 0, 'beacon').setTint(0xdfefff).setScale(1.1);
+      const sos = this.add.image(0, 0, 'ring').setTint(0xff5d5d).setAlpha(0.7).setDisplaySize(30, 30);
+      const label = this.add.text(0, 36, 'ESCAPE POD', {
+        fontFamily: 'Chakra Petch', fontSize: '11px', color: '#dfefff', letterSpacing: 2,
+      }).setOrigin(0.5).setAlpha(0.8);
+      c.add([glow, pod, sos, label]);
+      this.tweens.add({ targets: sos, displayWidth: 130, displayHeight: 130, alpha: 0, duration: 1400, repeat: -1 });
+      this.missionAssets.push({ missionId, kind: 'pod', x, y, obj: c });
+      notify('POD TRANSPONDER ACQUIRED — MARKED ON MINIMAP');
+    } else if (m.spawns === 'anomaly') {
+      const c = this.add.container(x, y).setDepth(6);
+      const swirl = this.add.image(0, 0, 'nebula').setScale(0.55).setTint(0xb48cff).setAlpha(0.65);
+      const core = this.add.image(0, 0, 'glow').setScale(1).setTint(0xdfceff).setAlpha(0.8);
+      const label = this.add.text(0, 64, 'ANOMALY', {
+        fontFamily: 'Chakra Petch', fontSize: '12px', color: '#b48cff', letterSpacing: 3,
+      }).setOrigin(0.5).setAlpha(0.8);
+      c.add([swirl, core, label]);
+      this.tweens.add({ targets: swirl, rotation: Math.PI * 2, duration: 9000, repeat: -1 });
+      this.tweens.add({ targets: core, alpha: 0.3, scale: 0.7, duration: 1300, yoyo: true, repeat: -1 });
+      this.missionAssets.push({ missionId, kind: 'anomaly', x, y, obj: c });
+      notify('ANOMALY VECTOR LOCKED — MARKED ON MINIMAP');
+    } else if (m.spawns === 'convoy') {
+      const from = this.sysDef.stations[0] ?? this.sysDef.entry;
+      const pts = this.routePoints().filter(p =>
+        Phaser.Math.Distance.Between(p.x, p.y, from.x, from.y) > 3000);
+      const to = pts[Math.floor(Math.random() * pts.length)] ?? this.sysDef.entry;
+      const f = new Freighter(this, from.x + 300, from.y + 160, { x: to.x, y: to.y });
+      f.missionId = missionId;
+      this.freighters.add(f);
+      this.patrols.push(new PatrolShip(this, f.x - 160, f.y - 160, f, -1));
+      this.patrols.push(new PatrolShip(this, f.x - 160, f.y + 160, f, 1));
+      notify('CONVOY DEPARTING — FORM UP', 'story');
+      // pirates know the schedule
+      this.time.delayedCall(20000 + Math.random() * 15000, () => {
+        if (!this.scene.isActive() || !f.active) return;
+        for (let i = 0; i < 2; i++) {
+          const p = this.enemies.spawnAt(Math.random() < 0.5 ? 'pirate_hunter' : 'pirate_gunship',
+            f.x + 900 + i * 120, f.y + (i ? 300 : -300), { x: f.x, y: f.y, r: 1200 });
+          p.prey = f;
+        }
+        notify('CONVOY AMBUSH — RAIDERS INBOUND', 'bad');
+      });
+    }
+  }
+
+  private removeMissionAsset(missionId: string) {
+    const a = this.missionAssets.find(x => x.missionId === missionId);
+    if (!a) return;
+    a.obj.destroy();
+    this.missionAssets = this.missionAssets.filter(x => x !== a);
+  }
+
   /* ================= CIVILIAN TRAFFIC & LIVE EVENTS ================= */
 
   private setupTraffic() {
@@ -868,14 +945,19 @@ export class SpaceScene extends Phaser.Scene {
     return pts;
   }
 
-  private spawnFreighter() {
+  private spawnFreighter(withEscort = Math.random() < 0.45): Freighter | null {
     const pts = this.routePoints();
-    if (pts.length < 2) return;
+    if (pts.length < 2) return null;
     const from = pts[Math.floor(Math.random() * pts.length)];
     let to = pts[Math.floor(Math.random() * pts.length)];
     if (to === from) to = pts[(pts.indexOf(from) + 1) % pts.length];
     const f = new Freighter(this, from.x + 260, from.y + 120, { x: to.x, y: to.y });
     this.freighters.add(f);
+    if (withEscort) {
+      this.patrols.push(new PatrolShip(this, f.x - 140, f.y - 150, f, -1));
+      this.patrols.push(new PatrolShip(this, f.x - 140, f.y + 150, f, 1));
+    }
+    return f;
   }
 
   private spawnSkirmish() {
@@ -898,7 +980,9 @@ export class SpaceScene extends Phaser.Scene {
   }
 
   private destroyFreighter(f: Freighter) {
-    this.boom(f.x, f.y, 1.6);
+    this.boom(f.x, f.y, 2.4);
+    this.time.delayedCall(150, () => this.boom(f.x + 70, f.y - 30, 1.4));
+    if (f.missionId) Missions.fail(f.missionId);
     notify('FREIGHTER LOST — TRAFFIC CONTROL MOURNS THE MANIFEST', 'warn');
     this.freighters.remove(f);
     f.destroy();
@@ -908,12 +992,17 @@ export class SpaceScene extends Phaser.Scene {
     for (const c of this.freighters.getChildren().slice()) {
       const f = c as Freighter;
       if (f.freighterUpdate(dt)) {
+        if (f.missionId) {
+          Missions.bump('escort', f.missionId);
+          notify('CONVOY ARRIVED — CAPTAIN SENDS HER COMPLIMENTS', 'story');
+        }
         this.freighters.remove(f);
         f.destroy();
       }
     }
     const enemyList = this.enemies.group.getChildren() as PirateShip[];
     for (const p of this.patrols) p.patrolUpdate(dt, enemyList);
+    this.patrols = this.patrols.filter(p => p.active);
 
     // escort resolution: raiders dead, hauler breathing → payday
     if (this.skirmish) {
@@ -1245,6 +1334,16 @@ export class SpaceScene extends Phaser.Scene {
         }
       }
     }
+    // mission field assets: drifting pods and anomalies
+    for (const asset of this.missionAssets) {
+      const d = Phaser.Math.Distance.Between(px, py, asset.x, asset.y);
+      if (asset.kind === 'pod' && d < 260) {
+        return { kind: 'pod', missionId: asset.missionId };
+      }
+      if (asset.kind === 'anomaly' && d < 420) {
+        return { kind: 'scan', id: `anom:${asset.missionId}`, name: 'Anomaly', x: asset.x, y: asset.y };
+      }
+    }
     // stars and black holes can be surveyed from the safe edge
     for (const c of this.sysDef.celestials) {
       if (Phaser.Math.Distance.Between(px, py, c.x, c.y) < c.surface + 800) {
@@ -1330,6 +1429,16 @@ export class SpaceScene extends Phaser.Scene {
         if (eJust) this.boardWreck(it.wreck);
         break;
       }
+      case 'pod': {
+        HUD.prompt('RESCUE SURVIVORS [E]');
+        if (eJust) {
+          Missions.bump('rescue', it.missionId);
+          this.impact(this.player.x, this.player.y, 0xdfefff);
+          notify('SURVIVOR ABOARD — SHAKING, GRATEFUL, ALIVE', 'story');
+          this.removeMissionAsset(it.missionId);
+        }
+        break;
+      }
       case 'mine': {
         if (eDown) {
           HUD.prompt('EXTRACTING…', 1 - it.asteroid.ore / it.asteroid.maxOre);
@@ -1357,6 +1466,15 @@ export class SpaceScene extends Phaser.Scene {
     }
     bus.emit(EV.Scanned, { id });
     notify(`SCAN COMPLETE: ${name.toUpperCase()}`);
+    // anomalies collapse once read
+    if (id.startsWith('anom:')) {
+      const missionId = id.slice(5);
+      const asset = this.missionAssets.find(a => a.missionId === missionId);
+      if (asset) {
+        this.boom(asset.x, asset.y, 0.8);
+        this.removeMissionAsset(missionId);
+      }
+    }
   }
 
   private boardWreck(wreck: GhostShip) {
@@ -1560,6 +1678,13 @@ export class SpaceScene extends Phaser.Scene {
         if (Phaser.Math.Distance.Between(this.player.x, this.player.y, e.x, e.y) < 3200) {
           blips.push({ x: e.x, y: e.y, kind: e.def.boss ? 'boss' : 'enemy' });
         }
+      }
+      for (const asset of this.missionAssets) {
+        blips.push({ x: asset.x, y: asset.y, kind: 'objective' });
+      }
+      for (const child of this.freighters.getChildren()) {
+        const f = child as Freighter;
+        blips.push({ x: f.x, y: f.y, kind: f.missionId ? 'objective' : 'friend' });
       }
       drawMinimap(document.getElementById('minimap') as HTMLCanvasElement, blips);
     }

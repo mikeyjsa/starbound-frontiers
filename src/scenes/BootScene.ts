@@ -32,6 +32,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('pirate_destroyer_hd', '/sprites/enemy-destroyer.png');
     this.load.image('pirate_leader_hd', '/sprites/enemy-warlord.png');
     this.load.image('freighter_hd', '/sprites/freighter.png');
+    this.load.image('wreck_hd', '/sprites/ghost-wreck.png');
+    this.load.image('ghost_drone_hd', '/sprites/ghost-drone.png');
+    this.load.image('escort_hd', '/sprites/escort-fighter.png');
     this.load.image('asteroid_0_hd', '/sprites/asteroid-0.png');
     this.load.image('asteroid_1_hd', '/sprites/asteroid-1.png');
     this.load.image('asteroid_2_hd', '/sprites/asteroid-2.png');

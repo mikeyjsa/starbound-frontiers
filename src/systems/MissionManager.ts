@@ -68,6 +68,7 @@ export const Missions = {
       id: def.id, title: def.title, giver: def.giver, blurb: def.blurb,
       story: def.story, grantsFlags: def.grantsFlags, rewards: def.rewards, dialog: def.dialog,
       objectives: def.objectives.map(o => ({ ...o, progress: 0 })),
+      spawns: def.spawns,
     };
     Save.state.active.push(active);
     Save.state.board = Save.state.board.filter(b => b.id !== def.id);
@@ -157,5 +158,15 @@ export const Missions = {
     Save.state.active = Save.state.active.filter(a => a.id !== m.id);
     bus.emit(EV.MissionUpdated);
     notify(`MISSION ABANDONED: ${m.title.toUpperCase()}`, 'warn');
+  },
+
+  /** hard failure — the convoy died, the window closed */
+  fail(id: string) {
+    const m = Save.state.active.find(a => a.id === id);
+    if (!m) return;
+    Save.state.active = Save.state.active.filter(a => a.id !== id);
+    Missions.ensureBoard();
+    bus.emit(EV.MissionUpdated);
+    notify(`MISSION FAILED: ${m.title.toUpperCase()}`, 'bad');
   },
 };

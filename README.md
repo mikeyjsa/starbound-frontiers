@@ -141,6 +141,23 @@ discovery on the quadrant chart, death/recovery loop, autosave.
 - **Concourse upgrades** — market kiosks with holo-signs, an observation
   viewport with passing traffic, more crates and dock workers.
 
+### Capital lanes & contract variety (v0.6)
+
+- **Bulk freighters** — haulers are now 240px capital ships (850 hull),
+  slow and stately, with ~45% of runs escorted by a two-fighter navy wing
+  (Meshy white/teal escort fighters) that holds formation and engages raiders.
+- **Three new contract types** on every job board:
+  *Cold Rescue* (find a drifting escape pod, take the survivor aboard),
+  *Anomalous Reading* (chase down and scan a collapsing anomaly),
+  *Convoy Escort* (fly wing on a hauler through a scheduled ambush —
+  it arrives, you get paid; it dies, the contract fails).
+  Mission targets get pulsing amber diamonds on the minimap.
+- **Two new ship systems** at the Shipyard: **Fusion Reactor** (energy
+  capacity + regen — feeds lasers, barrier, EMP, and blink) and
+  **Hull Plating** (structure).
+- **Ghost fleet art** — Meshy spectral defense drone (bone-white, violet
+  core) and derelict wreck hull for the Silent Wreck and Drowned Choir.
+
 ### Meshy AI art pass (v0.3.1)
 
 The placeholder art is gone. Thirteen models were generated with the

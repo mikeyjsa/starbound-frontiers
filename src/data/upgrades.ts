@@ -62,6 +62,20 @@ export const UPGRADES: UpgradeDef[] = [
     mods: { cargoCap: 0.35 },
     matAt: { 3: { iron: 30 }, 5: { titanium: 20 } },
   },
+  {
+    id: 'reactor', name: 'Fusion Reactor', role: 'Energy capacity & regen',
+    desc: 'Hotter core, deeper capacitors. Lasers, barriers, EMPs and blinks all drink from this.',
+    max: 5, baseCost: 280,
+    mods: { energyMax: 0.18, energyRegen: 0.14 },
+    matAt: { 3: { fuel_cells: 20 }, 5: { cyber_core: 1 } },
+  },
+  {
+    id: 'hull_plating', name: 'Hull Plating', role: 'Structure',
+    desc: 'Layered composite over the ribs. Lets you hit things less politely.',
+    max: 5, baseCost: 300,
+    mods: { hullMax: 0.16 },
+    matAt: { 3: { iron: 30 }, 5: { titanium: 25 } },
+  },
 ];
 
 export function upgradeCost(def: UpgradeDef, currentLevel: number) {

@@ -1,7 +1,7 @@
 export interface DialogLine { who: string; text: string }
 
 export interface ObjectiveDef {
-  kind: 'collect' | 'kill' | 'scan' | 'goto' | 'flag';
+  kind: 'collect' | 'kill' | 'scan' | 'goto' | 'flag' | 'rescue' | 'escort';
   target: string;
   qty: number;
   label: string;
@@ -19,6 +19,8 @@ export interface MissionDef {
   objectives: ObjectiveDef[];
   rewards: { credits?: number; items?: Record<string, number> };
   dialog?: { accept?: DialogLine[]; turnIn?: DialogLine[] };
+  /** scene-side asset to spawn when accepted (pod / anomaly / convoy) */
+  spawns?: 'pod' | 'anomaly' | 'convoy';
 }
 
 export const VOSS = 'DR ELARA VOSS';
@@ -156,7 +158,7 @@ export function generateOffer(r: () => number, surveyTargets: [string, string][]
   const id = `job_${Date.now().toString(36)}_${jobCounter++}`;
   const roll = r();
 
-  if (roll < 0.3) {
+  if (roll < 0.22) {
     // Pirate hunt — target class scales pay
     const table: [string, string, string, number, number, number][] = [
       // kind, title, plural, minQty, maxQty, payPer
@@ -175,7 +177,7 @@ export function generateOffer(r: () => number, surveyTargets: [string, string][]
       rewards: { credits: qty * payPer + ri(0, 60, r) },
     };
   }
-  if (roll < 0.36) {
+  if (roll < 0.27) {
     // Raze the bastion
     return {
       id, title: 'Siege Order: Redscar Bastion', giver: VALE,
@@ -184,7 +186,7 @@ export function generateOffer(r: () => number, surveyTargets: [string, string][]
       rewards: { credits: 2000, items: { research_data: 6 } },
     };
   }
-  if (roll < 0.55) {
+  if (roll < 0.42) {
     // Mining contract
     const ti = r() < 0.4;
     const item = ti ? 'titanium' : 'iron';
@@ -197,7 +199,7 @@ export function generateOffer(r: () => number, surveyTargets: [string, string][]
       rewards: { credits: pay },
     };
   }
-  if (roll < 0.78) {
+  if (roll < 0.54) {
     // Salvage
     const qty = ri(3, 6, r);
     return {
@@ -207,7 +209,50 @@ export function generateOffer(r: () => number, surveyTargets: [string, string][]
       rewards: { credits: qty * 55 + 80 },
     };
   }
-  if (roll < 0.92 && surveyTargets.length > 0) {
+  if (roll < 0.66) {
+    // Cold rescue — a life-pod is drifting out there with hours of air left
+    const blurbs = [
+      'A mining tug broke up two shifts ago. Traffic control swears they heard a pod transponder. Nobody else is going.',
+      'Escape pod on a decaying vector, one heartbeat inside. The insurance company stopped listening; the family didn\'t.',
+      'Automated SOS, short-range, faint. Whoever is in that pod bet everything on a stranger with a scanner.',
+    ];
+    return {
+      id, title: 'Cold Rescue', giver: VALE,
+      blurb: pick(blurbs, r),
+      spawns: 'pod',
+      objectives: [{ kind: 'rescue', target: id, qty: 1, label: 'Locate the escape pod and take the survivor aboard [E]' }],
+      rewards: { credits: ri(320, 460, r), items: { research_data: 2 } },
+    };
+  }
+  if (roll < 0.76) {
+    // Anomaly research
+    const blurbs = [
+      'The Annex long-eyes flagged a gravitational shimmer that shouldn\'t exist. Fly a full-spectrum scan before it evaporates.',
+      'Something is bending starlight out there in a way the charts refuse to acknowledge. Voss wants numbers, not rumors.',
+    ];
+    return {
+      id, title: 'Anomalous Reading', giver: VOSS,
+      blurb: pick(blurbs, r),
+      spawns: 'anomaly',
+      objectives: [{ kind: 'scan', target: `anom:${id}`, qty: 1, label: 'Scan the anomaly [hold E]' }],
+      rewards: { credits: ri(220, 320, r), items: { research_data: ri(6, 10, r) } },
+    };
+  }
+  if (roll < 0.86) {
+    // Convoy escort — see a hauler home alive
+    const blurbs = [
+      'A grain hauler with a nervous captain wants guns on the wing for the full run. Pirates know the schedule.',
+      'High-value manifest, low-value armor. The shipping line pays for arrivals, not attempts.',
+    ];
+    return {
+      id, title: 'Convoy Escort', giver: VALE,
+      blurb: pick(blurbs, r),
+      spawns: 'convoy',
+      objectives: [{ kind: 'escort', target: id, qty: 1, label: 'See the convoy safely to its destination' }],
+      rewards: { credits: ri(500, 720, r) },
+    };
+  }
+  if (roll < 0.95 && surveyTargets.length > 0) {
     // Survey — targets drawn from the system where the offer is posted
     const [tid, tname] = pick(surveyTargets, r);
     return {

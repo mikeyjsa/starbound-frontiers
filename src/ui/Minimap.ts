@@ -1,7 +1,7 @@
 import { Galaxy } from '../systems/GalaxyManager';
 import { Save } from '../systems/SaveManager';
 
-export interface MinimapBlip { x: number; y: number; kind: 'player' | 'enemy' | 'boss' }
+export interface MinimapBlip { x: number; y: number; kind: 'player' | 'enemy' | 'boss' | 'objective' | 'friend' }
 
 const KIND_COLORS: Record<string, string> = {
   station: '#67f0d8',
@@ -71,6 +71,17 @@ export function drawMinimap(canvas: HTMLCanvasElement, blips: MinimapBlip[]) {
       ctx.beginPath(); ctx.arc(b.x * sx, b.y * sy, 3, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = 'rgba(103,240,216,0.8)';
       ctx.beginPath(); ctx.arc(b.x * sx, b.y * sy, 6, 0, Math.PI * 2); ctx.stroke();
+    } else if (b.kind === 'objective') {
+      // pulsing amber diamond — go here
+      ctx.fillStyle = '#ffd86b';
+      ctx.save();
+      ctx.translate(b.x * sx, b.y * sy);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+      ctx.restore();
+    } else if (b.kind === 'friend') {
+      ctx.fillStyle = 'rgba(154,223,255,0.9)';
+      ctx.beginPath(); ctx.arc(b.x * sx, b.y * sy, 2, 0, Math.PI * 2); ctx.fill();
     } else {
       ctx.fillStyle = b.kind === 'boss' ? '#ff5d5d' : 'rgba(255,93,93,0.9)';
       const s = b.kind === 'boss' ? 3 : 1.8;

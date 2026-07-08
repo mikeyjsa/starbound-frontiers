@@ -12,6 +12,7 @@ export interface ActiveMission {
   rewards: MissionDef['rewards'];
   dialog?: MissionDef['dialog'];
   objectives: ActiveObjective[];
+  spawns?: MissionDef['spawns'];
 }
 
 export interface ColonyState {
